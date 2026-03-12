@@ -1,0 +1,28 @@
+docker compose exec postgres psql -U postgres -d postgres
+
+uv run python -m src.consumers.consumer
+uv run python -m src.producers.producer
+uv run python -m src.producers.producer_realtime
+uv run python -m src.producers.producer_green_2025_10
+
+docker compose exec jobmanager ./bin/flink run -py /opt/src/job/pass_through_job.py --pyFiles /opt/src -d
+
+docker compose exec jobmanager ./bin/flink run -py /opt/src/job/aggregation_job.py  --pyFiles /opt/src -d
+docker compose exec jobmanager ./bin/flink run -py /opt/src/job/session_job.py  --pyFiles /opt/src -d
+
+SELECT window_start, count(*) as locations, sum(num_trips) as total_trips,
+
+       round(sum(total_revenue)::numeric, 2) as revenue
+FROM processed_events_aggregated
+GROUP BY window_start
+ORDER BY window_start;
+
+ls /opt/src/job
+
+\dt
+
+Q4: SELECT PULocationID, num_trips FROM top_pickups ORDER BY num_trips DESC LIMIT 1;
+
+Q5: SELECT MAX(num_trips) FROM session_stats;
+
+Q6: SELECT window_start, total_tip FROM hourly_tips ORDER BY total_tip DESC LIMIT 1;
